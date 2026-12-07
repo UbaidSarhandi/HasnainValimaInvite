@@ -419,7 +419,7 @@ const CONFIG = {
   title:        "Valima Reception · Hasnain & Hijab",
   venue:        "Moomal Community Center, Makhdoom Bilawal Village, Scheme 33, Karachi",
   mapsQuery:    "Moomal Community Center Scheme 33 Karachi",
-  musicFile:    "music.mp3"   // leave empty for the built-in soft music, or put e.g. "music.mp3" (a track you have the right to use) next to index.html
+  musicFile:    "music.mp3?v=2"   // leave empty for the built-in soft music, or put e.g. "music.mp3" (a track you have the right to use) next to index.html
 };
 /* ================================================================== */
 
@@ -522,17 +522,25 @@ const Music = (() => {
       next += EIGHTH; step++;
     }
   }
-  function start(){
+  function start(delay = 0){
     if (CONFIG.musicFile){
-      if (!audioEl){ audioEl = new Audio(CONFIG.musicFile); audioEl.loop = true; audioEl.volume = 0.5; }
-      audioEl.play().catch(() => {}); on = true; return;
+      if (!audioEl){ audioEl = new Audio(CONFIG.musicFile); audioEl.loop = true; audioEl.preload = "auto"; }
+      audioEl.volume = 0; audioEl.play().catch(() => {}); on = true;   // play() must happen inside the tap for phones
+      clearInterval(audioEl._fade);
+      setTimeout(() => { audioEl._fade = setInterval(() => {
+        if (!on) return clearInterval(audioEl._fade);
+        audioEl.volume = Math.min(0.5, audioEl.volume + 0.025);
+        if (audioEl.volume >= 0.5) clearInterval(audioEl._fade);
+      }, 100); }, delay * 1000);
+      return;
     }
     if (!ctx) build();
     ctx.resume();
-    next = ctx.currentTime + 0.1;
+    const t0 = ctx.currentTime + delay;
+    next = t0 + 0.1;
     master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(0.7, ctx.currentTime + 2.5);
+    master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), t0);
+    master.gain.exponentialRampToValueAtTime(0.7, t0 + 2.5);
     clearInterval(timer); timer = setInterval(schedule, 60); schedule(); on = true;
   }
   function stop(){
@@ -645,7 +653,7 @@ const soundOn = () => wantMusic && !params.has("host");
 let opened = false;
 function openInvite(){
   if (opened) return; opened = true;
-  if (soundOn()) { SFX.open(); setTimeout(() => Music.start(), 1600); }
+  if (soundOn()) { SFX.open(); Music.start(1.6); }
   setMusicUI();
   $("#envelope").classList.add("open");
   $("#tapBtn").style.opacity = 0;
